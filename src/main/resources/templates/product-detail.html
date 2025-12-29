@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${product.name} + ' - Product Details'">Product Details</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f4;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 800px;
+            margin: 20px auto;
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+        .product-detail {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 30px;
+            align-items: flex-start;
+        }
+        .product-image {
+            flex: 1;
+            min-width: 250px;
+            max-width: 350px;
+        }
+        .product-image img {
+            width: 100%;
+            height: auto;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+        .product-info {
+            flex: 2;
+            min-width: 300px;
+        }
+        .product-info h2 {
+            margin-top: 0;
+            color: #333;
+            font-size: 2.2em;
+        }
+        .product-info .price {
+            font-size: 1.8em;
+            color: #28a745;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+        .product-info .description {
+            color: #555;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+        .product-info .stock {
+            color: #6c757d;
+            font-size: 1em;
+            margin-bottom: 20px;
+        }
+        .order-section {
+            margin-top: 20px;
+            border-top: 1px solid #eee;
+            padding-top: 20px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .order-section label {
+            font-weight: bold;
+            color: #333;
+        }
+        .order-section input[type="number"] {
+            width: 70px;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            text-align: center;
+        }
+        .order-section button {
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 1em;
+        }
+        .order-section button:hover {
+            background-color: #0056b3;
+        }
+        .message-box {
+            margin-top: 20px;
+            padding: 10px;
+            border-radius: 4px;
+            text-align: center;
+            display: none; /* Hidden by default */
+        }
+        .message-box.error-message {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .message-box.success-message {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .back-link {
+            display: block;
+            margin-top: 30px;
+            text-align: center;
+        }
+        .back-link a {
+            color: #007bff;
+            text-decoration: none;
+            font-weight: bold;
+        }
+        .back-link a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="product-detail">
+            <div class="product-image">
+                <img src="https://via.placeholder.com/350x350?text=Product+Image" alt="Product Image">
+            </div>
+            <div class="product-info">
+                <h2 th:text="${product.name}">Product Name</h2>
+                <div class="price" th:text="${#numbers.formatCurrency(product.price)}">€123.45</div>
+                <p class="description" th:text="${product.description}">A detailed description of the product. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam.</p>
+                <div class="stock" th:text="|Available Stock: ${product.availableStock}|">Available Stock: 100</div>
+                <div class="order-section">
+                    <label for="quantity">Quantity:</label>
+                    <input type="number" id="quantity" value="1" min="1" th:max="${product.availableStock}">
+                    <input type="hidden" id="productId" th:value="${product.id}">
+                    <button id="orderButton">Order Now</button>
+                </div>
+                <div id="message" class="message-box"></div>
+            </div>
+        </div>
+        <div class="back-link">
+            <a href="/products">← Back to Product List</a>
+        </div>
+    </div>
+
+    <script th:inline="javascript">
+        document.addEventListener('DOMContentLoaded', function() {
+            const orderButton = document.getElementById('orderButton');
+            const quantityInput = document.getElementById('quantity');
+            const productIdInput = document.getElementById('productId');
+            const messageDiv = document.getElementById('message');
+
+            orderButton.addEventListener('click', async function() {
+                const productId = productIdInput.value;
+                const quantity = parseInt(quantityInput.value, 10);
+                const jwtToken = localStorage.getItem('jwtToken');
+
+                messageDiv.textContent = '';
+                messageDiv.className = 'message-box';
+                messageDiv.style.display = 'none';
+
+                if (!jwtToken) {
+                    messageDiv.textContent = 'Please log in to place an order.';
+                    messageDiv.className = 'message-box error-message';
+                    messageDiv.style.display = 'block';
+                    // Optional: Redirect to login page
+                    setTimeout(() => {
+                        window.location.href = '/login?error';
+                    }, 1500);
+                    return;
+                }
+
+                if (quantity <= 0) {
+                    messageDiv.textContent = 'Quantity must be at least 1.';
+                    messageDiv.className = 'message-box error-message';
+                    messageDiv.style.display = 'block';
+                    return;
+                }
+
+                try {
+                    const response = await fetch('/api/orders', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': 'Bearer ' + jwtToken
+                        },
+                        body: JSON.stringify({ productId: productId, quantity: quantity })
+                    });
+
+                    if (response.ok) {
+                        const orderResponse = await response.json();
+                        messageDiv.textContent = `Order successful! Redirecting to payment...`;
+                        messageDiv.className = 'message-box success-message';
+                        messageDiv.style.display = 'block';
+                        setTimeout(() => {
+                            window.location.href = `/payment/v2?orderId=${orderResponse.orderId}&tossOrderId=${orderResponse.tossOrderId}&orderName=${encodeURIComponent(orderResponse.orderName)}&amount=${orderResponse.amount}`;
+                        }, 1500);
+                    } else if (response.status === 401) {
+                        messageDiv.textContent = 'Authentication required. Please log in.';
+                        messageDiv.className = 'message-box error-message';
+                        messageDiv.style.display = 'block';
+                         setTimeout(() => {
+                            window.location.href = '/login?error';
+                        }, 1500);
+                    } else if (response.status === 403) {
+                         messageDiv.textContent = 'Access denied. Your session might have expired.';
+                         messageDiv.className = 'message-box error-message';
+                         messageDiv.style.display = 'block';
+                          setTimeout(() => {
+                             window.location.href = '/login?error';
+                         }, 1500);
+                    }
+                    else {
+                        const errorText = await response.text();
+                        messageDiv.textContent = `Order failed: ${errorText}`;
+                        messageDiv.className = 'message-box error-message';
+                        messageDiv.style.display = 'block';
+                    }
+                } catch (error) {
+                    console.error('Network error:', error);
+                    messageDiv.textContent = 'Network error. Please try again later.';
+                    messageDiv.className = 'message-box error-message';
+                    messageDiv.style.display = 'block';
+                }
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payment History</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f4;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 900px;
+            margin: 20px auto;
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+        h2 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background-color: #f2f2f2;
+        }
+        tr:hover {
+            background-color: #f9f9f9;
+        }
+        .no-history {
+            text-align: center;
+            color: #888;
+            font-style: italic;
+        }
+        .back-link {
+            display: inline-block;
+            margin-bottom: 20px;
+        }
+        .back-link a {
+            color: #007bff;
+            text-decoration: none;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="back-link">
+            <a href="/">← Go Home</a>
+        </div>
+        <h2>My Payment History</h2>
+
+        <div id="payment-history-container">
+            <!-- Payment history will be loaded here via JavaScript -->
+            <p class="loading">Loading payment history...</p>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', async function() {
+            const container = document.getElementById('payment-history-container');
+            const jwtToken = localStorage.getItem('jwtToken');
+
+            if (!jwtToken) {
+                container.innerHTML = '<p class="no-history">You must be logged in to view payment history. <a href="/login">Login here</a>.</p>';
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/payments/history', {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': 'Bearer ' + jwtToken
+                    }
+                });
+
+                if (response.ok) {
+                    const payments = await response.json();
+                    renderPaymentHistory(payments);
+                } else if (response.status === 401) {
+                    container.innerHTML = '<p class="no-history">Your session has expired. Please <a href="/login">log in</a> again.</p>';
+                } else {
+                    container.innerHTML = `<p class="no-history">Error fetching payment history: ${response.statusText}</p>`;
+                }
+
+            } catch (error) {
+                console.error('Error:', error);
+                container.innerHTML = '<p class="no-history">Could not fetch payment history. Please try again later.</p>';
+            }
+
+            function renderPaymentHistory(payments) {
+                if (payments.length === 0) {
+                    container.innerHTML = '<p class="no-history">You have no payment history.</p>';
+                    return;
+                }
+
+                const table = document.createElement('table');
+                table.innerHTML = `
+                    <thead>
+                        <tr>
+                            <th>Order ID</th>
+                            <th>Payment Key</th>
+                            <th>Method</th>
+                            <th>Amount</th>
+                            <th>Approved At</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    </tbody>
+                `;
+                const tbody = table.querySelector('tbody');
+
+                payments.forEach(payment => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${payment.orderId}</td>
+                        <td>${payment.paymentKey.substring(0, 15)}...</td>
+                        <td>${payment.method}</td>
+                        <td>${new Intl.NumberFormat('en-US', { style: 'currency', currency: 'KRW' }).format(payment.amount)}</td>
+                        <td>${new Date(payment.approvedAt).toLocaleString()}</td>
+                        <td><button class="cancel-btn" data-payment-key="${payment.paymentKey}">Cancel</button></td>
+                    `;
+                    tbody.appendChild(row);
+                });
+
+                container.innerHTML = ''; // Clear loading message
+                container.appendChild(table);
+
+                // Add event listeners for cancel buttons
+                document.querySelectorAll('.cancel-btn').forEach(button => {
+                    button.addEventListener('click', async function() {
+                        const paymentKey = this.dataset.paymentKey;
+                        const cancelReason = prompt("Enter cancellation reason:");
+
+                        if (cancelReason) {
+                            try {
+                                const response = await fetch(`/api/payments/${paymentKey}/cancel`, {
+                                    method: 'POST',
+                                    headers: {
+                                        'Content-Type': 'application/json',
+                                        'Authorization': 'Bearer ' + jwtToken
+                                    },
+                                    body: JSON.stringify({ cancelReason: cancelReason })
+                                });
+
+                                if (response.ok) {
+                                    alert('Payment cancelled successfully.');
+                                    window.location.reload(); // Refresh the page to see changes
+                                } else {
+                                    const errorText = await response.text();
+                                    alert(`Cancellation failed: ${errorText}`);
+                                }
+                            } catch (error) {
+                                console.error('Error:', error);
+                                alert('An error occurred during cancellation.');
+                            }
+                        }
+                    });
+                });
+            }
+        });
+    </script>
+</body>
+</html>

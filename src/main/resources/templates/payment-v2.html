@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Toss Payment</title>
+    <script src="https://js.tosspayments.com/v2/standard"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f4;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .wrapper {
+            max-width: 540px;
+            width: 100%;
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+        h2 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 20px;
+        }
+        #payment-method {
+            margin-bottom: 20px;
+        }
+        #agreement {
+            margin-bottom: 20px;
+        }
+        .btn-wrapper button {
+            width: 100%;
+            padding: 10px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        .btn-wrapper button:hover {
+            background-color: #0056b3;
+        }
+    </style>
+</head>
+<body>
+<div class="wrapper">
+    <h2>Payment for <span th:text="${orderName}"></span></h2>
+    <input type="hidden" id="orderId" th:value="${orderId}">
+    <input type="hidden" id="tossOrderId" th:value="${tossOrderId}">
+    <input type="hidden" id="amount" th:value="${amount}">
+
+    <div id="payment-method"></div>
+    <div id="agreement"></div>
+    <div class="btn-wrapper">
+        <button id="payment-request-button">Pay <span th:text="${#numbers.formatCurrency(amount)}"></span></button>
+    </div>
+</div>
+
+<script th:inline="javascript">
+    document.addEventListener('DOMContentLoaded', async function() {
+        const clientKey = /*[[${tossClientKey}]]*/;
+        const orderIdFromBackend = document.getElementById('orderId').value; // Our internal orderId
+        const tossOrderId = document.getElementById('tossOrderId').value;
+        const orderName = [[${orderName}]];
+        const amount = parseInt(document.getElementById('amount').value);
+        const customerEmail = /*[[${customerEmail}]]*/;
+        const customerName = /*[[${customerName}]]*/;
+        const customerMobilePhone = /*[[${customerMobilePhone}]]*/;
+
+        const tossPayments = TossPayments(clientKey);
+        const payment = tossPayments.payment({customerKey : TossPayments.ANONYMOUS});
+
+        const paymentRequestButton = document.getElementById('payment-request-button');
+
+        paymentRequestButton.addEventListener('click', async function() {
+            try {
+                await payment.requestPayment({
+                    method : "CARD",
+                    amount:{
+                        currency: "KRW",
+                        value: amount,
+                    },
+                    orderId: tossOrderId, // Use the generated unique tossOrderId
+                    orderName: orderName,
+                    successUrl: window.location.origin + "/payment/success", // Our success page endpoint
+                    failUrl: window.location.origin + "/payment/fail", // Our fail page endpoint
+                    customerEmail: customerEmail,
+                    customerName: customerName,
+                    customerMobilePhone: customerMobilePhone,
+                    card : {
+                        useEscrow : false,
+                        flowMode : "DEFAULT",
+                        useCardPoint : false,
+                        useAppCardOnly : false,
+                    }
+                });
+            } catch (error) {
+                console.error("Error during payment request:", error);
+                // TODO: Display error message to user
+            }
+        });
+    });
+</script>
+</body>
+</html>
